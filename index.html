@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0f2027">
+    <meta name="description" content="Премиум игра в Дурака с ELO рейтингом и красивым дизайном">
+    <title>🃏 Дурак - Премиум Игра</title>
+    
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            overflow-x: hidden;
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-25px); }
+        }
+        
+        .animate-pulse {
+            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        
+        .animate-bounce {
+            animation: bounce 1s infinite;
+        }
+        
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: rgba(255,255,255,0.1);
+            border-radius: 10px;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255,255,255,0.3);
+            border-radius: 10px;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255,255,255,0.5);
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="module">
+        const { useState, useEffect, createElement: h } = React;
+
+        // Icons
+        const Trophy = ({className}) => h('svg', {className, fill: 'none', stroke: 'currentColor', strokeWidth: '2', viewBox: '0 0 24 24'},
+            h('path', {d: 'M6 9H4.5a2.5 2.5 0 0 1 0-5H6'}),
+            h('path', {d: 'M18 9h1.5a2.5 2.5 0 0 0 0-5H18'}),
+            h('path', {d: 'M4 22h16'}),
+            h('path', {d: 'M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22'}),
+            h('path', {d: 'M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22'}),
+            h('path', {d: 'M18 2H6v7a6 6 0 0 0 12 0V2Z'})
+        );
+
+        const Crown = ({className}) => h('svg', {className, fill: 'none', stroke: 'currentColor', strokeWidth: '2', viewBox: '0 0 24 24'},
+            h('path', {d: 'M2 18h20'}),
+            h('path', {d: 'm4 14 3.25-6.5 3.5 7 3.5-7 3.25 6.5'}),
+            h('circle', {cx: '12', cy: '7', r: '1'})
+        );
+
+        const Target = ({className}) => h('svg', {className, fill: 'none', stroke: 'currentColor', strokeWidth: '2', viewBox: '0 0 24 24'},
+            h('circle', {cx: '12', cy: '12', r: '10'}),
+            h('circle', {cx: '12', cy: '12', r: '6'}),
+            h('circle', {cx: '12', cy: '12', r: '2'})
+        );
+
+        const Zap = ({className}) => h('svg', {className, fill: 'none', stroke: 'currentColor', strokeWidth: '2', viewBox: '0 0 24 24'},
+            h('polygon', {points: '13 2 3 14 12 14 11 22 21 10 12 10 13 2'})
+        );
+
+        const Award = ({className}) => h('svg', {className, fill: 'none', stroke: 'currentColor', strokeWidth: '2', viewBox: '0 0 24 24'},
+            h('circle', {cx: '12', cy: '8', r: '7'}),
+            h('polyline', {points: '8.21 13.89 7 23 12 20 17 23 15.79 13.88'})
+        );
+
+        const suits = {spades: '♠', hearts: '♥', diamonds: '♦', clubs: '♣'};
+        const suitColors = {'♠': '#2c3e50', '♣': '#2c3e50', '♥': '#e74c3c', '♦': '#e74c3c'};
+        const ranks = ['6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
+        const rankNames = {'J': 'В', 'Q': 'Д', 'K': 'К', 'A': 'Т'};
+
+        const Card = ({rank, suit, onClick, selected, small, hidden, disabled}) => {
+            const displayRank = rankNames[rank] || rank;
+            const color = suitColors[suit];
+            
+            if (hidden) {
+                return h('div', {
+                    className: `${small ? 'w-14 h-20' : 'w-20 h-28'} relative`,
+                    style: {
+                        background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                        borderRadius: '8px',
+                        border: '2px solid rgba(255,255,255,0.3)',
+                        boxShadow: '0 4px 15px rgba(0,0,0,0.3)'
+                    }
+                },
+                    h('div', {className: 'absolute inset-0 flex items-center justify-center'},
+                        h('div', {className: 'text-4xl opacity-30'}, '🂠')
+                    ),
+                    h('div', {
+                        className: 'absolute inset-0',
+                        style: {background: 'repeating-linear-gradient(45deg, transparent, transparent 10px, rgba(255,255,255,0.03) 10px, rgba(255,255,255,0.03) 20px)'}
+                    })
+                );
+            }
+            
+            return h('div', {
+                onClick: disabled ? undefined : onClick,
+                className: `${small ? 'w-14 h-20' : 'w-20 h-28'} relative transition-all duration-200 ${
+                    disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:scale-110 hover:-translate-y-2'
+                } ${selected ? 'scale-110 -translate-y-3' : ''}`,
+                style: {
+                    background: 'white',
+                    borderRadius: '8px',
+                    border: selected ? '3px solid #ffd700' : '2px solid #e0e0e0',
+                    boxShadow: selected ? '0 8px 25px rgba(255,215,0,0.4), 0 0 20px rgba(255,215,0,0.3)' : '0 4px 15px rgba(0,0,0,0.15)'
+                }
+            },
+                h('div', {className: `absolute top-1 left-1.5 font-bold ${small ? 'text-sm' : 'text-lg'}`, style: {color}}, displayRank),
+                h('div', {className: `absolute top-1 right-1.5 ${small ? 'text-sm' : 'text-lg'}`, style: {color}}, suit),
+                h('div', {className: 'absolute inset-0 flex items-center justify-center', style: {color, fontSize: small ? '2rem' : '3rem'}}, suit),
+                h('div', {className: `absolute bottom-1 right-1.5 font-bold transform rotate-180 ${small ? 'text-sm' : 'text-lg'}`, style: {color}}, displayRank),
+                h('div', {className: `absolute bottom-1 left-1.5 transform rotate-180 ${small ? 'text-sm' : 'text-lg'}`, style: {color}}, suit)
+            );
+        };
+
+        const DurakGame = () => {
+            const [deck, setDeck] = useState([]);
+            const [playerHand, setPlayerHand] = useState([]);
+            const [botHand, setBotHand] = useState([]);
+            const [table, setTable] = useState([]);
+            const [trump, setTrump] = useState(null);
+            const [isPlayerTurn, setIsPlayerTurn] = useState(true);
+            const [isPlayerAttacking, setIsPlayerAttacking] = useState(true);
+            const [gameOver, setGameOver] = useState(false);
+            const [winner, setWinner] = useState(null);
+            const [message, setMessage] = useState('');
+            const [stats, setStats] = useState({wins: 0, losses: 0, elo: 1200});
+            const [animation, setAnimation] = useState('');
+
+            useEffect(() => {
+                if (window.Telegram?.WebApp) {
+                    window.Telegram.WebApp.ready();
+                    window.Telegram.WebApp.expand();
+                    window.Telegram.WebApp.setHeaderColor('#0f2027');
+                    window.Telegram.WebApp.setBackgroundColor('#0f2027');
+                }
+                loadStats();
+                initGame();
+            }, []);
+
+            const loadStats = async () => {
+                try {
+                    const result = await window.storage.get('durak-stats-v2');
+                    if (result) setStats(JSON.parse(result.value));
+                } catch (e) {
+                    console.log('No stats yet');
+                }
+            };
+
+            const saveStats = async (newStats) => {
+                try {
+                    await window.storage.set('durak-stats-v2', JSON.stringify(newStats));
+                } catch (e) {
+                    console.error('Failed to save stats');
+                }
+            };
+
+            const createDeck = () => {
+                const newDeck = [];
+                for (let suit of Object.values(suits)) {
+                    for (let rank of ranks) newDeck.push({rank, suit});
+                }
+                return newDeck.sort(() => Math.random() - 0.5);
+            };
+
+            const initGame = () => {
+                const newDeck = createDeck();
+                const trumpCard = newDeck[0];
+                setTrump(trumpCard);
+                setPlayerHand(newDeck.slice(1, 7));
+                setBotHand(newDeck.slice(7, 13));
+                setDeck(newDeck.slice(13));
+                setTable([]);
+                setIsPlayerTurn(true);
+                setIsPlayerAttacking(true);
+                setGameOver(false);
+                setWinner(null);
+                setMessage('💪 Ваша атака!');
+                setAnimation('');
+            };
+
+            const getRankValue = (rank) => ranks.indexOf(rank);
+            const canBeat = (attCard, defCard) => {
+                if (defCard.suit === trump.suit && attCard.suit !== trump.suit) return true;
+                if (attCard.suit === defCard.suit && getRankValue(defCard.rank) > getRankValue(attCard.rank)) return true;
+                return false;
+            };
+
+            const drawCards = (hand, setHand, count) => {
+                if (deck.length === 0) return hand;
+                const drawn = deck.slice(0, Math.min(count, deck.length));
+                setDeck(deck.slice(drawn.length));
+                return [...hand, ...drawn];
+            };
+
+            const handlePlayerCard = (card) => {
+                if (gameOver || !isPlayerTurn) return;
+                if (isPlayerAttacking) {
+                    if (table.length === 0 || table.some(pair => pair.attack.rank === card.rank)) {
+                        setTable([...table, {attack: card, defense: null}]);
+                        setPlayerHand(playerHand.filter(c => c !== card));
+                        setIsPlayerTurn(false);
+                        setMessage('🤖 Бот думает...');
+                        setAnimation('attack');
+                        setTimeout(() => {
+                            setAnimation('');
+                            botDefend();
+                        }, 800);
+                    }
+                } else {
+                    const undefended = table.find(pair => !pair.defense);
+                    if (undefended && canBeat(undefended.attack, card)) {
+                        const newTable = table.map(pair => pair === undefended ? {...pair, defense: card} : pair);
+                        setTable(newTable);
+                        setPlayerHand(playerHand.filter(c => c !== card));
+                        setAnimation('defend');
+                        setTimeout(() => {
+                            setAnimation('');
+                            if (newTable.every(pair => pair.defense)) {
+                                setMessage('🎉 Отбились!');
+                                setTimeout(finishRound, 1200);
+                            } else {
+                                setIsPlayerTurn(false);
+                                setMessage('🤖 Бот подкидывает...');
+                                setTimeout(botAttack, 1000);
+                            }
+                        }, 600);
+                    }
+                }
+            };
+
+            const botDefend = () => {
+                const undefended = table.find(pair => !pair.defense);
+                if (!undefended) return;
+                const validCards = botHand.filter(card => canBeat(undefended.attack, card));
+                if (validCards.length > 0) {
+                    const chosen = validCards[0];
+                    const newTable = table.map(pair => pair === undefended ? {...pair, defense: chosen} : pair);
+                    setTable(newTable);
+                    setBotHand(botHand.filter(c => c !== chosen));
+                    setAnimation('defend');
+                    setTimeout(() => {
+                        setAnimation('');
+                        if (newTable.every(pair => pair.defense)) {
+                            setMessage('🎯 Бот отбился! Подкиньте или завершите');
+                            setIsPlayerTurn(true);
+                        } else {
+                            setTimeout(botDefend, 1000);
+                        }
+                    }, 600);
+                } else {
+                    setMessage('📥 Бот берёт карты');
+                    setAnimation('take');
+                    setTimeout(() => {
+                        setAnimation('');
+                        const allCards = table.flatMap(pair => [pair.attack, pair.defense].filter(Boolean));
+                        setBotHand([...botHand, ...allCards]);
+                        setTable([]);
+                        setIsPlayerAttacking(true);
+                        setIsPlayerTurn(true);
+                        setMessage('💪 Ваша атака!');
+                        setTimeout(() => {
+                            const newBotHand = drawCards(botHand, setBotHand, 6 - botHand.length);
+                            const newPlayerHand = drawCards(playerHand, setPlayerHand, 6 - playerHand.length);
+                            checkGameOver(newPlayerHand, newBotHand);
+                        }, 500);
+                    }, 1500);
+                }
+            };
+
+            const botAttack = () => {
+                const availableRanks = table.map(pair => pair.attack.rank);
+                const validCards = botHand.filter(card => availableRanks.includes(card.rank));
+                if (validCards.length > 0 && table.length < 6) {
+                    const chosen = validCards[0];
+                    setTable([...table, {attack: chosen, defense: null}]);
+                    setBotHand(botHand.filter(c => c !== chosen));
+                    setIsPlayerTurn(true);
+                    setMessage('🛡️ Защищайтесь!');
+                    setAnimation('attack');
+                    setTimeout(() => setAnimation(''), 600);
+                } else {
+                    setMessage('✅ Отбились!');
+                    setTimeout(finishRound, 1000);
+                }
+            };
+
+            const finishRound = () => {
+                setTable([]);
+                setIsPlayerAttacking(!isPlayerAttacking);
+                setIsPlayerTurn(!isPlayerAttacking);
+                setMessage(isPlayerAttacking ? '🤖 Атака бота' : '💪 Ваша атака!');
+                setTimeout(() => {
+                    const newPlayerHand = drawCards(playerHand, setPlayerHand, 6 - playerHand.length);
+                    const newBotHand = drawCards(botHand, setBotHand, 6 - botHand.length);
+                    checkGameOver(newPlayerHand, newBotHand);
+                    if (!isPlayerAttacking) setTimeout(botAttack, 1000);
+                }, 500);
+            };
+
+            const takeCards = () => {
+                if (!isPlayerTurn || isPlayerAttacking) return;
+                setAnimation('take');
+                setTimeout(() => {
+                    const allCards = table.flatMap(pair => [pair.attack, pair.defense].filter(Boolean));
+                    setPlayerHand([...playerHand, ...allCards]);
+                    setTable([]);
+                    setIsPlayerAttacking(false);
+                    setIsPlayerTurn(false);
+                    setMessage('🤖 Атака бота');
+                    setAnimation('');
+                    setTimeout(() => {
+                        const newPlayerHand = drawCards(playerHand, setPlayerHand, 6 - playerHand.length);
+                        const newBotHand = drawCards(botHand, setBotHand, 6 - botHand.length);
+                        checkGameOver(newPlayerHand, newBotHand);
+                        setTimeout(botAttack, 1000);
+                    }, 500);
+                }, 600);
+            };
+
+            const calculateEloChange = (won, currentElo) => {
+                const K = 32;
+                const opponentElo = 1200;
+                const expected = 1 / (1 + Math.pow(10, (opponentElo - currentElo) / 400));
+                return Math.round(K * ((won ? 1 : 0) - expected));
+            };
+
+            const checkGameOver = (pHand, bHand) => {
+                if (pHand.length === 0 && deck.length === 0) {
+                    const eloChange = calculateEloChange(true, stats.elo);
+                    setGameOver(true);
+                    setWinner('player');
+                    setMessage('🎊 Победа!');
+                    const newStats = {wins: stats.wins + 1, losses: stats.losses, elo: stats.elo + eloChange};
+                    setStats(newStats);
+                    saveStats(newStats);
+                } else if (bHand.length === 0 && deck.length === 0) {
+                    const eloChange = calculateEloChange(false, stats.elo);
+                    setGameOver(true);
+                    setWinner('bot');
+                    setMessage('😢 Поражение');
+                    const newStats = {wins: stats.wins, losses: stats.losses + 1, elo: Math.max(800, stats.elo + eloChange)};
+                    setStats(newStats);
+                    saveStats(newStats);
+                }
+            };
+
+            const getRank = (elo) => {
+                if (elo >= 2000) return {name: 'Гроссмейстер', icon: '👑', color: '#FFD700'};
+                if (elo >= 1800) return {name: 'Мастер', icon: '🏆', color: '#C0C0C0'};
+                if (elo >= 1600) return {name: 'Эксперт', icon: '⭐', color: '#CD7F32'};
+                if (elo >= 1400) return {name: 'Профи', icon: '💎', color: '#4A90E2'};
+                if (elo >= 1200) return {name: 'Любитель', icon: '🎯', color: '#50C878'};
+                return {name: 'Новичок', icon: '🌱', color: '#95A5A6'};
+            };
+
+            const rank = getRank(stats.elo);
+            const winRate = stats.wins + stats.losses > 0 ? Math.round((stats.wins / (stats.wins + stats.losses)) * 100) : 0;
+
+            return h('div', {
+                className: 'min-h-screen p-4 relative overflow-hidden',
+                style: {background: 'linear-gradient(135deg, #0f2027 0%, #203a43 50%, #2c5364 100%)'}
+            },
+                h('div', {className: 'absolute inset-0 opacity-10'},
+                    h('div', {className: 'absolute top-20 left-20 w-64 h-64 bg-purple-500 rounded-full blur-3xl animate-pulse'}),
+                    h('div', {className: 'absolute bottom-20 right-20 w-96 h-96 bg-blue-500 rounded-full blur-3xl animate-pulse', style: {animationDelay: '1s'}})
+                ),
+                h('div', {className: 'max-w-6xl mx-auto relative z-10'},
+                    h('div', {className: 'grid grid-cols-3 gap-3 mb-4'},
+                        h('div', {className: 'bg-gradient-to-br from-yellow-400/20 to-orange-500/20 backdrop-blur-xl rounded-2xl p-4 border border-yellow-400/30'},
+                            h('div', {className: 'flex items-center gap-2 mb-2'},
+                                h(Trophy, {className: 'w-5 h-5 text-yellow-400'}),
+                                h('span', {className: 'text-yellow-400 text-sm font-bold'}, 'Побед')
+                            ),
+                            h('div', {className: 'text-3xl font-bold text-white'}, stats.wins)
+                        ),
+                        h('div', {className: 'bg-gradient-to-br from-purple-400/20 to-pink-500/20 backdrop-blur-xl rounded-2xl p-4 border border-purple-400/30'},
+                            h('div', {className: 'flex items-center gap-2 mb-2'},
+                                h(Crown, {className: 'w-5 h-5 text-purple-400'}),
+                                h('span', {className: 'text-purple-400 text-sm font-bold'}, 'Рейтинг')
+                            ),
+                            h('div', {className: 'text-3xl font-bold text-white flex items-center gap-2'},
+                                stats.elo,
+                                h('span', {className: 'text-lg'}, rank.icon)
+                            )
+                        ),
+                        h('div', {className: 'bg-gradient-to-br from-green-400/20 to-emerald-500/20 backdrop-blur-xl rounded-2xl p-4 border border-green-400/30'},
+                            h('div', {className: 'flex items-center gap-2 mb-2'},
+                                h(Target, {className: 'w-5 h-5 text-green-400'}),
+                                h('span', {className: 'text-green-400 text-sm font-bold'}, 'Винрейт')
+                            ),
+                            h('div', {className: 'text-3xl font-bold text-white'}, `${winRate}%`)
+                        )
+                    ),
+                    h('div', {className: 'mb-4 text-center'},
+                        h('div', {
+                            className: 'inline-block px-6 py-3 rounded-full font-bold text-white backdrop-blur-xl border-2',
+                            style: {background: `linear-gradient(135deg, ${rank.color}40, ${rank.color}20)`, borderColor: rank.color}
+                        },
+                            h('span', {className: 'text-2xl mr-2'}, rank.icon),
+                            rank.name
+                        )
+                    ),
+                    h('div', {className: 'bg-white/10 backdrop-blur-xl rounded-2xl p-4 mb-4 border border-white/20'},
+                        h('div', {className: 'flex items-center justify-between mb-3'},
+                            h('div', {className: 'flex items-center gap-2'},
+                                h('span', {className: 'text-2xl'}, '🤖'),
+                                h('span', {className: 'text-white font-bold'}, 'Бот'),
+                                h('span', {className: 'text-white/60 text-sm'}, `(${botHand.length} карт)`)
+                            )
+                        ),
+                        h('div', {className: 'flex gap-2 flex-wrap justify-center'},
+                            botHand.map((_, idx) => h(Card, {key: idx, rank: '?', suit: '♠', small: true, hidden: true}))
+                        )
+                    ),
+                    h('div', {className: 'bg-white/10 backdrop-blur-xl rounded-2xl p-4 mb-4 border border-white/20'},
+                        h('div', {className: 'grid grid-cols-3 gap-4'},
+                            h('div', {className: 'text-center'},
+                                h('div', {className: 'text-white/60 text-sm mb-2'}, '🃏 Козырь'),
+                                h('div', {className: 'flex justify-center'}, trump && h(Card, {rank: trump.rank, suit: trump.suit, small: true}))
+                            ),
+                            h('div', {className: 'text-center'},
+                                h('div', {className: 'text-white/60 text-sm mb-2'}, '📚 Колода'),
+                                h('div', {className: 'text-4xl font-bold text-white'}, deck.length)
+                            ),
+                            h('div', {className: 'text-center'},
+                                h('div', {className: 'text-white/60 text-sm mb-2'}, '📊 Статус'),
+                                h('div', {className: 'text-sm font-bold text-white'}, message)
+                            )
+                        )
+                    ),
+                    h('div', {
+                        className: `bg-gradient-to-br from-green-600/30 to-emerald-700/30 backdrop-blur-xl rounded-2xl p-6 mb-4 min-h-40 border border-green-400/30 transition-all duration-300 ${
+                            animation === 'attack' ? 'scale-105' : ''
+                        } ${animation === 'defend' ? 'ring-4 ring-blue-400/50' : ''} ${animation === 'take' ? 'ring-4 ring-red-400/50' : ''}`
+                    },
+                        h('div', {className: 'text-white/80 text-sm mb-3 font-bold flex items-center gap-2'},
+                            h(Zap, {className: 'w-4 h-4'}),
+                            'Игровой стол'
+                        ),
+                        h('div', {className: 'flex gap-4 flex-wrap justify-center items-center min-h-28'},
+                            table.length === 0 ? h('div', {className: 'text-white/40 text-center py-8'},
+                                h('div', {className: 'text-4xl mb-2'}, '🎴'),
+                                h('div', {}, 'Стол пуст')
+                            ) : table.map((pair, idx) => h('div', {key: idx, className: 'flex gap-3 items-center'},
+                                h(Card, {rank: pair.attack.rank, suit: pair.attack.suit}),
+                                pair.defense ? h(Card, {rank: pair.defense.rank, suit: pair.defense.suit}) :
+                                h('div', {className: 'w-20 h-28 border-2 border-dashed border-white/30 rounded-lg flex items-center justify-center animate-pulse'},
+                                    h('span', {className: 'text-white/40 text-2xl'}, '?')
+                                )
+                            ))
+                        )
+                    ),
+                    h('div', {className: 'bg-white/10 backdrop-blur-xl rounded-2xl p-4 border border-white/20'},
+                        h('div', {className: 'flex justify-between items-center mb-3'},
+                            h('div', {className: 'flex items-center gap-2'},
+                                h('span', {className: 'text-2xl'}, '👤'),
+                                h('span', {className: 'text-white font-bold'}, 'Ваши карты')
+                            ),
+                            !isPlayerAttacking && table.length > 0 && h('button', {
+                                onClick: takeCards,
+                                className: 'bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white px-6 py-2 rounded-xl font-bold transition-all duration-200 hover:scale-105 shadow-lg'
+                            }, '📥 Взять карты')
+                        ),
+                        h('div', {className: 'flex gap-3 flex-wrap justify-center p-4'},
+                            playerHand.length === 0 ? h('div', {className: 'text-white/40 text-center py-8 w-full'},
+                                h('div', {className: 'text-4xl mb-2'}, '🎉'),
+                                h('div', {}, 'Карты закончились!')
+                            ) : playerHand.map((card, idx) => h(Card, {key: idx, rank: card.rank, suit: card.suit, onClick: () => handlePlayerCard(card), disabled: !isPlayerTurn || gameOver}))
+                        )
+                    ),
+                    h('div', {className: 'mt-4 text-center'},
+                        h('button', {
+                            onClick: initGame,
+                            className: 'bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white px-8 py-4 rounded-xl font-bold text-lg transition-all duration-200 hover:scale-105 shadow-xl'
+                        }, '🔄 Новая игра')
+                    ),
+                    gameOver && h('div', {className: 'fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4'},
+                        h('div', {
+                            className: 'bg-gradient-to-br from-gray-900 to-gray-800 rounded-3xl p-8 max-w-md w-full text-center border-2',
+                            style: {
+                                borderColor: winner === 'player' ? '#FFD700' : '#95A5A6',
+                                boxShadow: winner === 'player' ? '0 0 50px rgba(255,215,0,0.3)' : '0 20px 60px rgba(0,0,0,0.5)'
+                            }
+                        },
+                            h('div', {className: 'mb-6'},
+                                winner === 'player' ? h('div', {className: 'text-8xl mb-4 animate-bounce'}, '🏆') : h('div', {className: 'text-8xl mb-4'}, '😢')
+                            ),
+                            h('h2', {className: `text-4xl font-bold mb-4 ${winner === 'player' ? 'text-yellow-400' : 'text-gray-400'}`}, winner === 'player' ? 'Победа!' : 'Поражение'),
+                            h('div', {className: 'bg-white/10 rounded-2xl p-6 mb-6 backdrop-blur-xl'},
+                                h('div', {className: 'grid grid-cols-3 gap-4 text-white'},
+                                    h('div', {},
+                                        h(Award, {className: 'w-8 h-8 mx-auto mb-2 text-green-400'}),
+                                        h('div', {className: 'text-3xl font-bold'}, stats.wins),
+                                        h('div', {className: 'text-xs opacity-60'}, 'Побед')
+                                    ),
+                                    h('div', {},
+                                        h(Crown, {className: 'w-8 h-8 mx-auto mb-2 text-purple-400'}),
+                                        h('div', {className: 'text-3xl font-bold'}, stats.elo),
+                                        h('div', {className: 'text-xs opacity-60'}, 'ELO')
+                                    ),
+                                    h('div', {},
+                                        h(Trophy, {className: 'w-8 h-8 mx-auto mb-2 text-red-400'}),
+                                        h('div', {className: 'text-3xl font-bold'}, stats.losses),
+                                        h('div', {className: 'text-xs opacity-60'}, 'Поражений')
+                                    )
+                                ),
+                                h('div', {className: 'mt-4 pt-4 border-t border-white/20'},
+                                    h('div', {
+                                        className: 'inline-block px-4 py-2 rounded-full font-bold text-white text-sm',
+                                        style: {backgroundColor: rank.color}
+                                    }, `${rank.icon} ${rank.name}`)
+                                )
+                            ),
+                            h('button', {
+                                onClick: initGame,
+                                className: 'bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white px-8 py-4 rounded-xl font-bold text-lg transition-all duration-200 hover:scale-105 shadow-xl w-full'
+                            }, '🎮 Играть снова')
+                        )
+                    )
+                )
+            );
+        };
+
+        ReactDOM.render(h(DurakGame), document.getElementById('root'));
+    </script>
+</body>
+</html>
